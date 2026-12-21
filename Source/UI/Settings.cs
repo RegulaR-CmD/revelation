@@ -159,6 +159,16 @@ internal sealed partial class MainView
         if(busy||unavailable)return;
         Locations.IsOpen=false;
         var page=new Sheet(Win,"Options",642);var w=page.Root;
+        var body=App.Find<Grid>(w,"OptionsBody");
+        var fields=App.Find<ScrollViewer>(w,"SearchOptions");
+        var heading=App.Find<DockPanel>(w,"ExclusionsHeader");
+        // На низких окнах прокручиваем параметры отдельно, оставляя место для списка и кнопок.
+        void FitOptions(object sender,SizeChangedEventArgs args){
+            double available=Math.Max(0,body.ActualHeight-heading.DesiredSize.Height);
+            fields.MaxHeight=available-Math.Min(86,available*.35);
+        }
+        body.SizeChanged+=FitOptions;
+        heading.SizeChanged+=FitOptions;
         var edit=options.Copy();
         var paths=edit.Excluded.ToList();
         Func<string,Button> button=id=>App.Find<Button>(w,id);

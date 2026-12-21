@@ -1,11 +1,17 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" UseLayoutRounding="True"><DockPanel Margin="26,20,26,22">
   <TextBlock DockPanel.Dock="Top" Text="Параметры поиска" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16"/>
-  <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,16,0,0">
+  <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,10,0,0">
    <Button x:Name="Cancel" Content="Отмена" Margin="0,0,10,0"/>
    <Button x:Name="Save" Content="Применить" Style="{StaticResource Accent}"/>
   </StackPanel>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-   <StackPanel Margin="0,0,6,0">
+  <Grid x:Name="OptionsBody">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+   </Grid.RowDefinitions>
+   <ScrollViewer x:Name="SearchOptions" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
     <UniformGrid Columns="2">
      <Button x:Name="Fast" Content="Быстрый" Margin="0,0,5,0"/>
      <Button x:Name="Deep" Content="Глубокий" Margin="5,0,0,0"/>
@@ -31,16 +37,17 @@
       </DockPanel>
       <CheckBox x:Name="Remember" Content="Повторно использовать хеши в этом сеансе"/>
       <CheckBox x:Name="IncludeSystem" Margin="0,14,0,0" Content="Искать системные файлы"/>
-      <TextBlock Text="Выберите системный диск, чтобы найти установщики, журналы и дампы. Результаты появятся на вкладке «Системное»." Foreground="{DynamicResource Quiet}" FontSize="12" TextWrapping="Wrap" Margin="28,4,0,0"/>
      </StackPanel>
     </Border>
-    <DockPanel Margin="0,14,0,6">
+    </StackPanel>
+   </ScrollViewer>
+    <DockPanel x:Name="ExclusionsHeader" Grid.Row="1" Margin="0,12,0,6">
      <Button x:Name="Add" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="+ Добавить папку" Height="30"/>
      <TextBlock FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Text="Исключения"/>
     </DockPanel>
-    <Border Style="{StaticResource Card}" Padding="9,6">
+    <Border x:Name="ExclusionsBox" Grid.Row="2" Style="{StaticResource Card}" Padding="9,6">
      <Grid>
-      <ListBox x:Name="Paths" Height="105">
+      <ListBox x:Name="Paths" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
        <ListBox.ItemTemplate><DataTemplate>
         <DockPanel>
          <Button Tag="Forget" DockPanel.Dock="Right" Content="Убрать" Height="32" Style="{StaticResource Link}"/>
@@ -51,7 +58,5 @@
       <TextBlock x:Name="Blank" Text="Нет исключённых папок" Foreground="{DynamicResource Quiet}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
      </Grid>
     </Border>
-    <TextBlock Foreground="{DynamicResource Quiet}" FontSize="13" Margin="1,8" TextWrapping="Wrap" Text="Нажмите «Применить», чтобы сохранить параметры и исключения на этом компьютере."/>
-   </StackPanel>
-  </ScrollViewer>
+  </Grid>
  </DockPanel></Grid>
