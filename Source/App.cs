@@ -98,6 +98,10 @@ internal static class App
     }
     internal static Application Init(string settingsDirectory=null)
     {
+#if PACKAGED
+        // Переносимый EXE использует собственную папку, независимо от рабочего каталога ярлыка.
+        if(settingsDirectory==null)settingsDirectory=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RevelationData");
+#endif
         CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("ru-RU");
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         app.Resources=(ResourceDictionary)Resource("Style.xaml");

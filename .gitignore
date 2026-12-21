@@ -2,6 +2,7 @@
 /work/*
 !/work/*.csx
 !/work/revelation-icon.ps1
+/RevelationData/
 /bin/
 /obj/
 **/bin/

@@ -266,7 +266,7 @@ internal sealed class AnalysisView
         var token=stop.Token;Switch(2);
         try{managed=await Task.Run(()=>new StorageInspector(scan,token).Read());}
         catch(OperationCanceledException){}
-        catch(Exception ex){if(sheet.IsOpen)Info.Question(host,"Проверка прервана",ex.Message,null);}
+        catch(Exception ex){if(sheet.IsOpen)_=Info.Question(host,"Проверка прервана",ex.Message,null);}
         finally{stop.Dispose();stop=null;if(sheet.IsOpen&&page==2)Switch(2);}
     }
     void Omissions()

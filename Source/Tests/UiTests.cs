@@ -113,7 +113,12 @@ internal static partial class Tests
     Click(arrow());Pump(win);
     Assert(!sample.Expanded && sample.Mark==null && win.OwnedWindows.Count==0,"collapse preserves selection");
     Click(arrow());Pump(win);
-    Click(AllControls<CheckBox>(children()).First(c=>c.IsChecked==true));Pump(win);
+    // После сброса фильтра отмеченная строка может оказаться за видимой частью списка.
+    var marked=sample.Files.Single(f=>f.Selected);
+    children().ScrollIntoView(marked);Pump(win);
+    var markedRow=AllControls<CheckBox>(children()).First(c=>c.DataContext==marked);
+    Assert(markedRow.IsChecked==true,"reopened group shows selected file");
+    Click(markedRow);Pump(win);
     Assert(sample.Mark==false,"single file deselected");
     Click(arrow());Pump(win);
     var selection=new Selection(active.Files);
@@ -121,7 +126,10 @@ internal static partial class Tests
         
         _=review.Show();Pump(win);
         var go=App.Find<Button>(review.Root,"Apply");
-        Assert(go.IsEnabled && !AllControls<CheckBox>(review.Root).Any(c=>c.IsVisible && c.Name!="Recycle"),"standard files need only the explicit delete button");
+    Assert(go.IsEnabled && !App.Find<CheckBox>(review.Root,"Risk").IsVisible
+        && App.Find<CheckBox>(review.Root,"Prune").IsChecked!=true
+        && App.Find<CheckBox>(review.Root,"Recycle").IsChecked!=true,
+        "standard files need only the explicit delete button, folder removal is opt-in");
         Capture(win,"review");
         review.Page.Close();
         Assert(selection.All.All(f=>File.Exists(f.Path)),"closed preview does not delete");

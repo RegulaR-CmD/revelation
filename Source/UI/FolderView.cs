@@ -178,7 +178,7 @@ internal sealed class FolderView
             UiTools.Trail(page.Root,path,p=>Rules.Under(p,exclusionScope),Visit);
             apply.ToolTip=path;
         }
-        address.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>{
+        _=address.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>{
             if(address.Text==path){address.CaretIndex=path.Length;address.ScrollToHorizontalOffset(address.ExtentWidth);}
         }));
         up.IsEnabled=apply.IsEnabled=false;contents.ItemsSource=null;
