@@ -1,0 +1,64 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" UseLayoutRounding="True">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="24,19,24,16">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="SwitchList" Style="{StaticResource Link}" Height="32" Margin="12,0,0,0" Visibility="Collapsed"/>
+    <TextBlock x:Name="TitleText" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <TextBlock x:Name="Subtitle" Style="{StaticResource Body}" Margin="0,6,0,0"/>
+  </StackPanel>
+  <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1" Background="{DynamicResource Panel}">
+   <Grid>
+    <ListBox x:Name="Rows" AutomationProperties.Name="Точные пути файлов">
+     <ListBox.ItemTemplate><DataTemplate>
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,10">
+       <DockPanel>
+        <Button Tag="OpenFolder" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="Папка" Height="32" Margin="12,0,0,0" ToolTip="Показать файл в папке"/>
+        <TextBlock Text="{Binding Size}" DockPanel.Dock="Right" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        <StackPanel>
+         <TextBox Text="{Binding Path,Mode=OneWay}" TextWrapping="Wrap" IsReadOnly="True" Padding="0" BorderThickness="0" VerticalScrollBarVisibility="Disabled"/>
+         <TextBlock FontSize="12" Margin="2,4,0,0" Foreground="{DynamicResource Quiet}"><Run Text="{Binding When,Mode=OneWay}"/><Run Text="    ·    "/><Run Text="{Binding Note,Mode=OneWay}" ToolTip="{Binding Hint}">
+          <Run.Style><Style TargetType="Run">
+           <Setter Property="Foreground" Value="{DynamicResource Quiet}"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding Manual}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningInk}"/></DataTrigger>
+            <DataTrigger Binding="{Binding IsSystem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Secondary}"/></DataTrigger>
+           </Style.Triggers>
+          </Style></Run.Style>
+         </Run></TextBlock>
+        </StackPanel>
+       </DockPanel>
+      </Border>
+     </DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+    <ListBox x:Name="FolderRows" Visibility="Collapsed" AutomationProperties.Name="Папки к удалению">
+     <ListBox.ItemTemplate><DataTemplate>
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,10">
+       <DockPanel>
+        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" Margin="0,0,12,0" Foreground="{DynamicResource Quiet}"/>
+        <Button Tag="OpenFolder" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="Папка" Height="32" Margin="12,0,0,0" ToolTip="Посмотреть содержимое папки"/>
+        <TextBox Text="{Binding Path,Mode=OneWay}" TextWrapping="Wrap" IsReadOnly="True" Padding="0" BorderThickness="0" VerticalAlignment="Center"/>
+       </DockPanel>
+      </Border>
+     </DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+   </Grid>
+  </Border>
+  <StackPanel Grid.Row="2" Margin="24,15,24,18">
+   <CheckBox x:Name="Prune" Content="Удалить опустевшие папки кэша и сборки" Margin="0,0,0,12" Visibility="Collapsed" ToolTip="Сначала покажем список папок. Если внутри что-то останется, папка сохранится."/>
+   <CheckBox x:Name="Recycle" Content="Переместить в корзину Windows" Margin="0,0,0,13" ToolTip="Для временных файлов, кэшей, журналов, дампов и загрузок. Если корзина недоступна, файл будет пропущен."/>
+   <Border x:Name="Warning" Background="{DynamicResource WarningFill}" BorderBrush="{DynamicResource WarningLine}" BorderThickness="1" CornerRadius="8" Padding="14,11" Visibility="Collapsed" Margin="0,0,0,13">
+    <StackPanel>
+     <TextBlock x:Name="WarningText" Foreground="{DynamicResource WarningInk}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,9"/>
+     <CheckBox x:Name="Risk" Foreground="{DynamicResource WarningInk}">
+      <TextBlock x:Name="RiskLabel" TextWrapping="Wrap" Text="Я проверил эти файлы и принимаю риск потери данных."/>
+     </CheckBox>
+    </StackPanel>
+   </Border>
+   <DockPanel>
+    <Button x:Name="Apply" DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="Удалить файлы" MinWidth="130" Margin="12,0,0,0"/>
+    <Button x:Name="Cancel" DockPanel.Dock="Right" Content="Отмена" MinWidth="100"/>
+    <TextBlock x:Name="Summary" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,15,0"/>
+   </DockPanel>
+  </StackPanel>
+ </Grid>

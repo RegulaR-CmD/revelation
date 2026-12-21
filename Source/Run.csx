@@ -1,0 +1,41 @@
+#r "System.Xaml"
+#r "System.Xml"
+#r "System.Drawing"
+#r "System.Windows.Forms"
+#r "WindowsBase"
+#r "PresentationCore"
+#r "PresentationFramework"
+#load "Safety/FileInspector.cs"
+#load "Safety/DirectoryReader.cs"
+#load "Services/DiskService.cs"
+#load "Services/LocalState.cs"
+#load "Core/Results.cs"
+#load "Core/SelectionManager.cs"
+#load "Core/Coverage.cs"
+#load "Rules/SystemRules.cs"
+#load "Rules/Rules.cs"
+#load "Rules/Paths.cs"
+#load "Rules/ApplicationRules.cs"
+#load "Rules/BrowserRules.cs"
+#load "Rules/DeveloperRules.cs"
+#load "Core/Scanner.cs"
+#load "Core/DuplicateFinder.cs"
+#load "Safety/RetainedCopy.cs"
+#load "Safety/WindowsBin.cs"
+#load "Services/CleaningService.cs"
+#load "UI/Appearance.cs"
+#load "UI/Navigation.cs"
+#load "UI/FolderView.cs"
+#load "UI/Dialogs.cs"
+#load "UI/MainView.cs"
+#load "UI/Settings.cs"
+#load "UI/AnalysisView.cs"
+#load "Services/StorageInspector.cs"
+#load "App.cs"
+
+using System.Threading;
+
+var ui=new Thread(App.Main);
+ui.SetApartmentState(ApartmentState.STA);
+ui.Start();
+ui.Join();
