@@ -23,7 +23,6 @@ internal sealed class FolderPlan
         internal readonly List<Target> Children=new List<Target>();
         internal bool Complete=true,HasFiles,FilesRemoved;
         internal Target Guard;
-        internal Item Pick;
         internal Target(DirectoryStamp stamp,Rule rule){Stamp=stamp;Rule=rule;}
         internal void Collect(List<Target> rows,Target ancestor=null)
         {
@@ -46,30 +45,10 @@ internal sealed class FolderPlan
             r.Root.Length>3&&Rules.Under(r.Root,rules.Scope)&&Rules.Under(Parent(f.Path),r.Root);
     }
     internal static bool Available(Rules rules,Item[] files)=>files.Any(f=>Eligible(rules,f));
-    internal static FolderPlan Selected(Rules rules,Item[] items)
-    {
-        if(!items.Any(f=>f.IsDirectory))return null;
-        var plan=new FolderPlan(rules,items);
-        plan.IncludeSelected();
-        return plan;
-    }
-    // Уже пустая подпапка может одновременно входить в план очистки кэша.
-    // В таком случае используем её исходное состояние и показываем путь один раз.
-    void IncludeSelected()
-    {
-        var targets=entries.ToDictionary(n=>n.Path,StringComparer.Ordinal);
-        foreach(var f in selection.Where(f=>f.IsDirectory)){
-            if(!targets.TryGetValue(f.Path,out var node)){
-                node=new Target(f.Directory,f.Rule);
-                entries.Add(node);
-            }
-            node.Pick=f;
-        }
-    }
     internal static FolderPlan Prepare(Rules rules,Item[] files,CancellationToken cancel)
     {
         var plan=new FolderPlan(rules,files);
-        var chosen=files.Where(f=>!f.IsDirectory).ToDictionary(f=>f.Path,StringComparer.Ordinal);
+        var chosen=files.ToDictionary(f=>f.Path,StringComparer.Ordinal);
         var roots=files.Where(f=>Eligible(rules,f)).Select(f=>f.AppDirectory).GroupBy(r=>r.Root,Rules.CI)
             .Select(g=>g.First()).OrderBy(r=>r.Root.Length);
         var handled=new HashSet<string>(Rules.CI);
@@ -86,7 +65,6 @@ internal sealed class FolderPlan
                 }
             }catch(Exception e)when(Format.Expected(e)){ /* Недоступный корень остаётся на месте. */ }
         }
-        plan.IncludeSelected();
         return plan;
     }
     Target Read(string path,Rule rule,Dictionary<string,Item> chosen,CancellationToken token,int depth)
@@ -139,20 +117,14 @@ internal sealed class FolderPlan
             if(token.IsCancellationRequested){log.Stopped=true;return;}
             meter.Current=node.Path;
             try{
-                if(node.Pick!=null){
-                    if(!node.Pick.Selected||!rules.EmptyDirectoryAllowed(node.Path))
-                        throw new IOException("Папка исключена из обработки.");
-                    RemoveEmptyVerified(node.Pick.Directory,token,true);
-                }else{
-                    if(last!=node.Rule){
-                        last=node.Rule;allowed=false;
-                        allowed=rules.AppDirectoryAllowed(last);
-                    }
-                    if(!allowed||rules.Options.Excludes(node.Path)||!Rules.Under(node.Path,last.Root))
-                        throw new IOException("Правило папки больше не действует.");
-                    if(!node.Guard.FilesRemoved)throw new IOException("Не все выбранные файлы обработаны.");
-                    RemoveEmptyVerified(node.Stamp,token);
+                if(last!=node.Rule){
+                    last=node.Rule;allowed=false;
+                    allowed=rules.AppDirectoryAllowed(last);
                 }
+                if(!allowed||rules.Options.Excludes(node.Path)||!Rules.Under(node.Path,last.Root))
+                    throw new IOException("Правило папки больше не действует.");
+                if(!node.Guard.FilesRemoved)throw new IOException("Не все выбранные файлы обработаны.");
+                RemoveEmptyVerified(node.Stamp,token);
                 log.RemovedFolders.Add(node.Path);
                 log.Lines.Add("Удалена пустая папка   "+node.Path);
             }
@@ -184,15 +156,13 @@ internal static class Cleaning
         if(shown.Any(f=>f.Rule.Kind==Kind.Duplicate && (f.Copies==null || f.Copies.All(c=>c.Selected))))
             throw new InvalidOperationException("Нужно оставить хотя бы одну копию каждого файла.");
 
-        var files=shown.Where(f=>!f.IsDirectory).ToArray();
-        if(folders==null&&files.Length!=shown.Length)throw new InvalidOperationException("Подтвердите список папок.");
-        if(recycle && (files.Length==0||files.Any(f=>!WindowsBin.Supports(f))))throw new InvalidOperationException("Состав изменился. Повторите выбор.");
+        if(recycle && shown.Any(f=>!WindowsBin.Supports(f)))throw new InvalidOperationException("Состав изменился. Повторите выбор.");
         folders?.Validate(rules,shown);
         if(log==null)log=new Outcome();
         log.Before=Format.Free(rules.Scope);
-        m.Total=files.Length+(folders?.Count??0);
+        m.Total=shown.Length+(folders?.Count??0);
         Rule lastBuild=null, checkedBuild=null;
-        foreach(Item f in files)
+        foreach(Item f in shown)
         {
             if(token.IsCancellationRequested){log.Stopped=true;break;}
             m.Current=f.Path;

@@ -12,7 +12,7 @@ using static Native;
 namespace Revelation;
 #endif
 
-internal enum Kind { Cache, Review, Duplicate, Build, Temporary, Journal, Rotated, Installer, Fragment, Dump, SystemFile, Ambiguous, EmptyDirectory }
+internal enum Kind { Cache, Review, Duplicate, Build, Temporary, Journal, Rotated, Installer, Fragment, Dump, SystemFile, Ambiguous }
 internal sealed class Rule
 {
     internal readonly Kind Kind;
@@ -29,8 +29,6 @@ internal sealed class Rule
     {
         string evidence;
         switch(Kind){
-            case Kind.EmptyDirectory:return "При обходе папки не найдено ни файлов, ни подпапок.\n\n"+Reason+
-                "\n\nПеред удалением программа проверит папку ещё раз. Если она изменилась или перестала быть пустой, она останется на месте.";
             case Kind.SystemFile: evidence="Системное расположение «"+Title+"». Расширение "+Rules.Ext(item.Name)+".\n"+Root;break;
             case Kind.Ambiguous: evidence=Title+". Расположение при поиске\n"+Root;break;
             case Kind.Cache: evidence="Распознан каталог кэша «"+Title+"».\n"+Root;break;
@@ -221,15 +219,6 @@ internal sealed partial class Rules
             return List(parent).Any(e=>e.IsFolder&&!BadFolder(e.Flags)&&ValidPart(e.Name)&&
                 !CI.Equals(e.Name,Leaf(root))&&Inventory.Version(e.Name)&&CanEnter(Join(parent,e.Name),e.Name));
         }
-    }
-    static readonly HashSet<string> knownFolders=new HashSet<string>(
-        Enum.GetValues(typeof(Environment.SpecialFolder)).Cast<Environment.SpecialFolder>()
-            .Select(Known).Where(p=>!string.IsNullOrEmpty(p)),CI);
-    internal bool EmptyDirectoryAllowed(string p)
-    {
-        return p.Length>3&&!CI.Equals(p,Scope)&&Under(p,Scope)&&!knownFolders.Contains(p)&&
-            !CI.Equals(p,home)&&!CI.Equals(p,local)&&!CI.Equals(p,roam)&&!CI.Equals(p,Join(home,"AppData"))&&
-            !downloadPaths.Contains(p)&&!temps.Contains(p)&&MachineContext(p)==null&&ScopeSafe(p);
     }
     internal bool AppDirectoryAllowed(Rule rule)
     {

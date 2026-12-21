@@ -32,8 +32,6 @@ internal sealed class Item : INotifyPropertyChanged
 {
     public string Path {get;}
     internal readonly Snapshot Stamp;
-    internal readonly DirectoryStamp Directory;
-    public bool IsDirectory=>Directory!=null;
     internal Rule Rule;
     // Установщик или фрагмент загрузки может находиться внутри кэша.
     internal Rule DirectoryRule;
@@ -70,10 +68,10 @@ internal sealed class Item : INotifyPropertyChanged
     internal Item[] Copies;
     internal static bool Protected(string name) => Rules.ProtectedName(name);
     public bool IsSystem=>Rule!=null&&Rule.IsSystem;
-    public bool Allowed => IsDirectory?Rule.Kind==Kind.EmptyDirectory:Rule!=null&&Rule.Kind!=Kind.EmptyDirectory&&!Rule.ViewOnly&&(Stamp.Flags&1)==0 && Stamp.Links==1 &&
+    public bool Allowed => Rule!=null&&!Rule.ViewOnly&&(Stamp.Flags&1)==0 && Stamp.Links==1 &&
         (Rule.Kind==Kind.Ambiguous||!Protected(Leaf(Path)));
     public bool Manual => DisplayRule.Manual;
-    public string Size => IsDirectory?"Пусто":Format.Size(Stamp.Length);
+    public string Size => Format.Size(Stamp.Length);
     public string When => DateTime.FromFileTimeUtc(Stamp.Written).ToLocalTime().ToString("dd.MM.yyyy  HH:mm");
     public string Note => IsAmbiguous?"Неоднозначные · "+DisplayRule.Title:IsSystem?"Системное · "+Rule.Title:!Allowed ? "Защищён" : Detail.Length==0?Rule.Title:Rule.Title+" · "+Detail;
     public string Hint => DisplayRule.Reason;
@@ -82,12 +80,6 @@ internal sealed class Item : INotifyPropertyChanged
         (Review==null?"":"\n\n"+Review.Title+"\n"+Review.Reason);
     public string Detail {get;internal set;}="";
     internal Item(string p, Snapshot s, Rule r){ Path=p; Stamp=s; Rule=r; }
-    internal Item(DirectoryStamp dir)
-    {
-        Directory=dir;Path=dir.Path;
-        Stamp=new Snapshot{Index=dir.Index,Volume=dir.Volume,Created=dir.Created,Written=dir.Written,Changed=dir.Changed,Flags=dir.Flags};
-        Rule=new Rule(Path,Leaf(Path),"Пустая папка может понадобиться приложению. Проверьте путь перед удалением.","\uE8B7",false,Kind.EmptyDirectory);
-    }
 }
 internal sealed class Group : INotifyPropertyChanged
 {
@@ -190,13 +182,12 @@ internal sealed class Group : INotifyPropertyChanged
     public bool IsDuplicate {get;}
     public bool IsSystem {get;}
     public bool IsAmbiguous{get;}
-    public bool IsDirectory=>Files[0].IsDirectory;
     public bool CanMark=>selectable>0;
     public string ToggleLabel=>Mark==true?"Убрать всё":"Выбрать всё";
     public bool Manual=>ManualCount>0;
     public int ManualCount {get;}
-    public string Size => IsDirectory?"Пусто":Format.Size(Bytes);
-    public string Count => (IsDirectory?"Папок  ":"Файлов  ")+Files.Count.ToString("N0");
+    public string Size => Format.Size(Bytes);
+    public string Count => "Файлов  "+Files.Count.ToString("N0");
     public string Label {get;}
     public bool? Mark {get {int c=Chosen; return c==0?false:c==selectable?true:(bool?)null;}}
     public event PropertyChangedEventHandler PropertyChanged;
@@ -214,7 +205,7 @@ internal sealed class Group : INotifyPropertyChanged
         IsSystem=first.IsSystem;
         ManualCount=Files.Count(f=>f.Manual);
         selectable=Files.Count(f=>f.Allowed);
-        Label=IsDirectory?"Пустая папка":IsSystem?"Системное":IsAmbiguous?"Неоднозначные":!CanMark?"Защищено":IsDuplicate?"Дубли":Manual?"Проверить":first.Kind==Kind.Cache?"Кэш":"Временные";
+        Label=IsSystem?"Системное":IsAmbiguous?"Неоднозначные":!CanMark?"Защищено":IsDuplicate?"Дубли":Manual?"Проверить":first.Kind==Kind.Cache?"Кэш":"Временные";
         Bytes=Files.Sum(f=>f.Stamp.Length);
         bool mixed=Manual && Files.Any(f=>!f.Manual);
         foreach(var f in Files)

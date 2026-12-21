@@ -36,7 +36,6 @@ internal sealed class SelectionManager
 {
     readonly HashSet<Item> chosen=new HashSet<Item>();
     internal int Count=>chosen.Count;
-    internal int Directories {get;private set;}
     internal long Logical,Allocated;
     internal int Manual;
     internal SelectionManager(IEnumerable<Group> groups)
@@ -51,7 +50,6 @@ internal sealed class SelectionManager
         if(!(delta>0?chosen.Add(f):chosen.Remove(f)))return;
         Logical+=delta*f.Stamp.Length;Allocated+=delta*f.Stamp.Allocated;
         if(f.Manual)Manual+=delta;
-        if(f.IsDirectory)Directories+=delta;
     }
     internal void Clear(Func<Item,bool> where=null)
     {

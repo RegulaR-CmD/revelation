@@ -30,8 +30,8 @@ internal sealed class FolderView
         internal Entry(string p,Native.Record r){
             Directory=r.IsFolder;Path=p;Name=r.Name;Size=Directory?"":Format.Size(r.Length);
         }
-        internal Entry(string path,int count,bool directory){
-            Directory=true;Path=Name=path;Size=directory?"Пустая папка":"Файлов  "+count.ToString("N0");
+        internal Entry(string path,int count){
+            Directory=true;Path=Name=path;Size="Файлов  "+count.ToString("N0");
         }
     }
     readonly Sheet page;
@@ -89,18 +89,17 @@ internal sealed class FolderView
     static List<Entry> Locations(Scan scan,Group group)
     {
         string Location(Item f){
-            if(f.IsDirectory)return f.Path;
             string root=f.DisplayRule.Root;
             return !string.IsNullOrEmpty(root)&&scan.Report.Sizes.ContainsKey(root)&&Rules.Under(root,scan.Rules.Scope)
                 ?root:Parent(f.Path);
         }
-        return group.Files.GroupBy(Location,Rules.CI).Select(g=>new Entry(g.Key,g.Count(),group.IsDirectory))
+        return group.Files.GroupBy(Location,Rules.CI).Select(g=>new Entry(g.Key,g.Count()))
             .OrderBy(x=>x.Path,Rules.CI).ToList();
     }
     internal static async Task<string> PickExclusion(Window host,Scan scan,object origin)
     {
         string start;
-        if(origin is Item item)start=item.IsDirectory?item.Path:Parent(item.Path);
+        if(origin is Item item)start=Parent(item.Path);
         else{
             var group=(Group)origin;
             var places=Locations(scan,group);
@@ -114,7 +113,7 @@ internal sealed class FolderView
     {
         var places=Locations(scan,group);
         if(places.Count==1){
-            if(group.Files.Count==1)UiTools.Reveal(host,scan.Rules,group.Files[0].Path,!group.IsDirectory);
+            if(group.Files.Count==1)UiTools.Reveal(host,scan.Rules,group.Files[0].Path,true);
             else UiTools.Reveal(host,scan.Rules,places[0].Path,false);
             return;
         }

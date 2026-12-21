@@ -211,14 +211,13 @@ internal static partial class Native
         public string Path {get;}
         internal readonly uint Volume,Flags;
         internal readonly ulong Index;
-        internal readonly long Created,Written,Changed;
+        internal readonly long Created;
         internal DirectoryStamp(string path,SafeFileHandle handle)
         {
             Info i; Basic b; Standard s;
             if(!GetFileInformationByHandle(handle,out i)||!GetBasic(handle,0,out b,Marshal.SizeOf(typeof(Basic)))||
                 !GetStandard(handle,1,out s,Marshal.SizeOf(typeof(Standard))))throw Error();
             Path=path;Volume=i.Volume;Index=((ulong)i.IdHigh<<32)|i.IdLow;Created=b.Created;Flags=b.Flags;
-            Written=b.Written;Changed=b.Changed;
             if(Index==0||s.Directory==0||s.Pending!=0||(i.Flags&16)==0||Omit(i.Flags|b.Flags)||(b.Flags&1)!=0)
                 throw new IOException("Защищённая, занятая или перенаправленная папка.");
             // У обычной папки нет потоков данных. Именованные потоки оставляем на месте.
@@ -235,14 +234,13 @@ internal static partial class Native
         using(var chain=new Chain(Parent(path)))
         using(var h=Folder(path,true))return new DirectoryStamp(path,h);
     }
-    internal static void RemoveEmptyVerified(DirectoryStamp expected,System.Threading.CancellationToken cancel,bool unchanged=false)
+    internal static void RemoveEmptyVerified(DirectoryStamp expected,System.Threading.CancellationToken cancel)
     {
         string path=expected.Path;
         if(path.Length<=3||!Local(path))throw new IOException("Недопустимый путь папки.");
         using(var chain=new Chain(Parent(path)))
         using(var h=Open(path,Attributes|Delete,0,true,true)){
-            var actual=new DirectoryStamp(path,h);
-            if(!expected.Same(actual)||unchanged&&(expected.Written!=actual.Written||expected.Changed!=actual.Changed))
+            if(!expected.Same(new DirectoryStamp(path,h)))
                 throw new IOException("Папка была заменена или изменилась.");
             cancel.ThrowIfCancellationRequested();
             // NTFS откажет, если внутри остался хотя бы один объект. Рекурсивного удаления нет.

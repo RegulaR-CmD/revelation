@@ -26,12 +26,8 @@ internal sealed class Confirmation
     internal bool RiskAccepted => accepted && needsRisk && risk.IsChecked==true;
 
     // Только подтверждение. Состав и выбор меняются в основном списке.
-    internal Confirmation(Window parent,Item[] items,string title,string subtitle,Rules rules)
+    internal Confirmation(Window parent,Item[] files,string title,string subtitle,Rules rules)
     {
-        var files=items.Where(f=>!f.IsDirectory).ToArray();
-        var picked=FolderPlan.Selected(rules,items);
-        plan=picked;
-        bool onlyFolders=files.Length==0&&picked!=null;
         Page=new Sheet(parent,"Files");
         var heading=Get<TextBlock>("TitleText");
         heading.Text=title;heading.Foreground=Appearance.BrushFor("DangerInk");
@@ -43,7 +39,7 @@ internal sealed class Confirmation
                 UiTools.Reveal(parent,rules,file.Path,true);
         }));
         risk=Get<CheckBox>("Risk");
-        var warnings=items.Where(f=>f.Manual).ToList();
+        var warnings=files.Where(f=>f.Manual).ToList();
         needsRisk=warnings.Count>0;
         var apply=Btn("Apply");
         apply.Background=Appearance.BrushFor("DeleteFill");
@@ -56,12 +52,11 @@ internal sealed class Confirmation
         var switchList=Btn("SwitchList");
         if(FolderPlan.Available(rules,files))prune.Visibility=Visibility.Visible;
         CancellationTokenSource pending=null;
-        folders.ItemsSource=plan?.Entries;
-        bool showFolders=plan!=null;
+        bool showFolders=false;
         string count=files.Length.ToString("N0"),size=Format.Size(files.Sum(f=>f.Stamp.Length));
         string parentCount=files.Select(f=>Native.Parent(f.Path)).Distinct(Rules.CI).Count().ToString("N0");
         string diskSize=Format.Size(files.Sum(f=>f.Stamp.Allocated));
-        bool Ready()=>pending==null&&items.Length>0&&(!needsRisk||risk.IsChecked==true)&&
+        bool Ready()=>pending==null&&files.Length>0&&(!needsRisk||risk.IsChecked==true)&&
             (prune.IsChecked!=true||plan!=null);
         void Update(){
             bool on=bin.IsChecked==true;
@@ -69,7 +64,7 @@ internal sealed class Confirmation
             string n=both?plan.Count.ToString("N0"):"";
             folders.Visibility=showFolders?Visibility.Visible:Visibility.Collapsed;
             rows.Visibility=showFolders?Visibility.Collapsed:Visibility.Visible;
-            switchList.Visibility=both&&!onlyFolders?Visibility.Visible:Visibility.Collapsed;
+            switchList.Visibility=both?Visibility.Visible:Visibility.Collapsed;
             switchList.Content=showFolders?"Показать файлы ("+count+")":"Показать папки ("+n+")";
             heading.Text=showFolders?"Папки к удалению":title;
             Get<TextBlock>("Subtitle").Text=pending!=null?"Проверяем, какие папки опустеют…":
@@ -78,16 +73,11 @@ internal sealed class Confirmation
             Get<TextBlock>("Summary").Text="Файлов  "+count+"   ·   "+(both?"Папок к удалению  "+n:"В папках  "+parentCount)+
                 "   ·   "+size+"\nНа диске до "+diskSize;
             apply.Content=both?(on?"В корзину и удалить папки":"Удалить файлы и папки"):(on?"В корзину (":"Удалить файлы (")+count+")";
-            if(onlyFolders){
-                Get<TextBlock>("Subtitle").Text="Пустые папки удалятся без корзины. Изменившиеся и непустые папки останутся.";
-                Get<TextBlock>("Summary").Text="Папок к удалению  "+n;
-                apply.Content="Удалить папки ("+n+")";
-            }
             apply.Background=Appearance.BrushFor(on?"Action":"DeleteFill");
             apply.Foreground=Appearance.BrushFor(on?"OnAction":"OnDelete");
             apply.IsEnabled=Ready();
             risk.IsEnabled=pending==null;
-            Get<TextBlock>("RiskLabel").Text=onlyFolders?"Я проверил пути и принимаю риск удаления папок.":both?"Я проверил файлы и папки и принимаю риск потери данных.":"Я проверил эти файлы и принимаю риск потери данных.";
+            Get<TextBlock>("RiskLabel").Text=both?"Я проверил файлы и папки и принимаю риск потери данных.":"Я проверил эти файлы и принимаю риск потери данных.";
         }
         bin.Click+=(s,e)=>Update();
         switchList.Click+=(s,e)=>{showFolders=!showFolders;Update();};
@@ -97,15 +87,15 @@ internal sealed class Confirmation
         }));
         Page.Closed+=()=>pending?.Cancel();
         prune.Click+=async (s,e)=>{
-            pending?.Cancel();pending=null;plan=picked;folders.ItemsSource=plan?.Entries;
-            risk.IsChecked=false;showFolders=plan!=null;
+            pending?.Cancel();pending=null;plan=null;folders.ItemsSource=null;
+            risk.IsChecked=false;showFolders=false;
             if(prune.IsChecked!=true){Update();return;}
             using(var request=new CancellationTokenSource()){
                 pending=request;Update();
                 try{
-                    var prepared=await Task.Run(()=>FolderPlan.Prepare(rules,items,request.Token));
+                    var prepared=await Task.Run(()=>FolderPlan.Prepare(rules,files,request.Token));
                     if(request.IsCancellationRequested||!Page.IsOpen)return;
-                    if(prepared.Count==(picked?.Count??0)){
+                    if(prepared.Count==0){
                         prune.IsChecked=false;
                         prune.Content="Дополнительных папок нет. Проверить ещё раз";
                     }else{
@@ -143,7 +133,7 @@ internal sealed class Confirmation
             }
             if(warnings.Any(f=>f.IsAmbiguous)){
                 var text=Get<TextBlock>("WarningText");
-                if(warnings.Any(f=>!f.IsDirectory&&Inventory.VirtualDisk(Rules.Ext(f.Name))))
+                if(warnings.Any(f=>Inventory.VirtualDisk(Rules.Ext(f.Name))))
                     text.Text+=" Выбран образ виртуального диска. Все данные внутри него будут потеряны.";
                 else if(warnings.Any(f=>f.IsAmbiguous&&Rules.ProtectedName(f.Name)))
                     text.Text+=" В выборе есть файлы, которые могут содержать исходники или личные данные.";

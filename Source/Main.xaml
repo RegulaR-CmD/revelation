@@ -164,7 +164,6 @@
        <Button x:Name="Tab2" Style="{StaticResource Tab}" Content="Проверить"/>
        <Button x:Name="Tab3" Style="{StaticResource Tab}" Content="Дубли"/>
        <Button x:Name="Tab6" Style="{StaticResource Tab}" Content="Неоднозначные" ToolTip="Версии приложений, возможные остатки и хранилища"/>
-       <Button x:Name="Tab7" Style="{StaticResource Tab}" Content="Пустые папки" ToolTip="Папки без файлов и подпапок в проверенной области"/>
        <Button x:Name="Tab5" Style="{StaticResource Tab}" Content="Системное" ToolTip="Системные файлы и установщики"/>
        <Button x:Name="Tab4" Style="{StaticResource Tab}" Content="Выбрано"/>
       </WrapPanel>

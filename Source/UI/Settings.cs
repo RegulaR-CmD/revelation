@@ -259,12 +259,12 @@ internal sealed partial class MainView
         panel.Children.Add(new TextBlock{Text="Почему в списке",FontWeight=FontWeights.SemiBold,FontSize=16});
         panel.Children.Add(new TextBlock{Text=f.Explanation,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,25),Foreground=Appearance.BrushFor("Secondary")});
         var commands=new WrapPanel();
-        var reveal=new Button{Content=f.IsDirectory?"Открыть папку":"Показать в папке"};
-        var exclude=new Button{Content="Добавить в исключения",Margin=new Thickness(8,0,8,0),ToolTip=f.IsDirectory?f.Path:Parent(f.Path)};
+        var reveal=new Button{Content="Показать в папке"};
+        var exclude=new Button{Content="Добавить в исключения",Margin=new Thickness(8,0,8,0),ToolTip=Parent(f.Path)};
         var close=new Button{Content="Закрыть",Style=(Style)Win.FindResource("Accent")};
         var page=new Sheet(Win,new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},660,true);
         close.Click+=(s,e)=>page.Close();
-        reveal.Click+=(s,e)=>{try{UiTools.Reveal(Win,result.Rules,f.Path,!f.IsDirectory);}catch(Exception ex){_=Info.Question(Win,"Не удалось открыть",ex.Message,null);}};
+        reveal.Click+=(s,e)=>{try{UiTools.Reveal(Win,result.Rules,f.Path,true);}catch(Exception ex){_=Info.Question(Win,"Не удалось открыть",ex.Message,null);}};
         exclude.Click+=async (s,e)=>{if(await AddExclusion(f))page.Close(true);};
         commands.Children.Add(reveal);commands.Children.Add(exclude);commands.Children.Add(close);
         panel.Children.Add(commands);page.Open();

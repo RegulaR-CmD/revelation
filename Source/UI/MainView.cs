@@ -41,8 +41,8 @@ internal sealed partial class MainView
     bool busy=>stop!=null;
     bool cleaning;
     List<Group> allRows=new List<Group>();
-    const int systemTab=5,findingsTab=6,emptyTab=7;
-    static readonly string[] tabs={"Все","Кэш и временные","Проверить","Дубли","Выбрано","Системное","Неоднозначные","Пустые папки"};
+    const int systemTab=5,findingsTab=6;
+    static readonly string[] tabs={"Все","Кэш и временные","Проверить","Дубли","Выбрано","Системное","Неоднозначные"};
     internal MainView()
     {
         InlineMenu.Attach(Win);
@@ -333,7 +333,7 @@ internal sealed partial class MainView
         bool same=result!=null&&Rules.CI.Equals(result.Rules.Scope,s.Rules.Scope);
         bool showSystem=s.Rules.Options.IncludeSystem&&((tab==systemTab&&same)||
             (s.Groups.Count>0&&s.Groups.All(g=>g.IsSystem))||s.Rules.MachineContext(s.Rules.Scope)!=null);
-        result=s;tab=showSystem?systemTab:s.EmptyGroups.Count>0&&(s.Groups.Count==0||same&&tab==emptyTab)?emptyTab:0;query.Clear();BindGroups();
+        result=s;tab=showSystem?systemTab:0;query.Clear();BindGroups();
         Btn("Analysis").IsEnabled=true;
         UpdateScopeNotice();
         Text("Stats").Text=s.Stats.Summary;
@@ -357,7 +357,7 @@ internal sealed partial class MainView
     {
         filter.Reset();sortedInput=null;sortedGroups=null;
         foreach(var old in allRows)old.FilterChanged-=InnerChanged;
-        allRows=result.Groups.Concat(result.EmptyGroups).ToList();
+        allRows=result.Groups;
         pendingRows=new HashSet<Group>(allRows.Where(g=>g.Deferred));
         selection=new SelectionManager(allRows);
         foreach(var g in allRows){
@@ -477,7 +477,6 @@ internal sealed partial class MainView
     }
     bool Match(Group g,int i){
         if(i==4)return g.Mark!=false;
-        if(i==emptyTab||g.IsDirectory)return i==emptyTab&&g.IsDirectory;
         if(i==systemTab)return g.IsSystem;
         if(g.IsSystem)return false;
         if(i==0)return true;
@@ -513,8 +512,6 @@ internal sealed partial class MainView
         Text("Empty").Text=filtered.Count!=0?"":q.Length>0 && allRows.Count>0?"По вашему запросу ничего не найдено.":tab==4?"Нет выбранных групп":"Подходящих файлов нет";
         if(tab==findingsTab&&filtered.Count==0&&result.Rules.Options.Fast)
             Text("Empty").Text="Чтобы проверить неоднозначные объекты, запустите глубокий поиск.";
-        if(tab==emptyTab&&filtered.Count==0&&q.Length==0)
-            Text("Empty").Text=result.Rules.Options.Fast?"В проверенных папках пустых нет. Для полного обхода выберите глубокий поиск.":"Пустых папок в проверенной области нет.";
         bool disabled=tab==systemTab&&!result.Rules.Options.IncludeSystem;
         Text("SystemHint").Visibility=tab==systemTab&&filtered.Count!=0?Visibility.Visible:Visibility.Collapsed;
         Text("SystemHint").Text="Установочные пакеты могут быть нужны для ремонта, обновления и удаления программ. Проверяйте каждый путь.";
@@ -529,11 +526,8 @@ internal sealed partial class MainView
     {
         bool any=selection!=null && selection.Count>0;
         Get<StackPanel>("Actions").IsEnabled=any && !busy;
-        int dirs=selection?.Directories??0;
-        Text("Total").Text=!any?"Ничего не выбрано":dirs==selection.Count?"Выбрано папок  "+dirs.ToString("N0"):
-            "Выбрано файлов  "+(selection.Count-dirs).ToString("N0")+(dirs>0?"   ·   Папок  "+dirs.ToString("N0"):"")+"   ·   "+Format.Size(selection.Logical);
-        Text("Estimate").Text=!any?"К очистке  0 Б":dirs==selection.Count?"Требуют проверки. Файлов внутри нет.":
-            "К очистке до "+Format.Size(selection.Allocated)+(selection.Manual>0?"   ·   требуют проверки  "+selection.Manual.ToString("N0"):"");
+        Text("Total").Text=any?"Выбрано файлов  "+selection.Count.ToString("N0")+"   ·   "+Format.Size(selection.Logical):"Ничего не выбрано";
+        Text("Estimate").Text=any?"К очистке до "+Format.Size(selection.Allocated)+(selection.Manual>0?"   ·   требуют проверки  "+selection.Manual.ToString("N0"):""):"К очистке  0 Б";
         Text("Estimate").SetResourceReference(TextBlock.ForegroundProperty,any && selection.Manual>0?"WarningInk":"Quiet");
     }
     static T Child<T>(DependencyObject p) where T:DependencyObject
@@ -570,7 +564,7 @@ internal sealed partial class MainView
         if(!(e.OriginalSource is ButtonBase b) || busy)return;
         if((string)b.Tag=="OpenFolder"){
             try{
-                if(b.DataContext is Item file)UiTools.Reveal(Win,result.Rules,file.Path,!file.IsDirectory);
+                if(b.DataContext is Item file)UiTools.Reveal(Win,result.Rules,file.Path,true);
                 else if(b.DataContext is Group group)FolderView.ShowGroup(Win,result,group);
             }catch(Exception ex){Error(ex);}
             return;
@@ -643,8 +637,7 @@ internal sealed partial class MainView
         bool riskAccepted=confirmation.RiskAccepted;
         var rules=result.Rules;
         var folders=confirmation.Folders;
-        int fileCount=items.Count(f=>!f.IsDirectory);
-        var m=new Meter{Total=fileCount+(folders?.Count??0),Phase="Повторная проверка выбора"};
+        var m=new Meter{Total=items.Length+(folders?.Count??0),Phase="Повторная проверка выбора"};
         var outcome=new Outcome();
         Begin(m,true);
         try
@@ -658,9 +651,9 @@ internal sealed partial class MainView
             Error(e);return;
         }
         ReturnToList(outcome);
-        int processedFiles=Math.Min(m.Done,fileCount);
-        string summary=fileCount==0?"":(confirmation.Recycle?"В корзине  ":"Удалено файлов  ")+outcome.Deleted+"     ·     Пропущено  "+(processedFiles-outcome.Deleted)+"     ·     Не обработано  "+(fileCount-processedFiles);
-        if(folders!=null)summary+=(fileCount==0?"":"\n")+"Удалено пустых папок  "+outcome.RemovedFolders.Count+" из "+folders.Count+"     ·     Не удалено  "+(folders.Count-outcome.RemovedFolders.Count);
+        int processedFiles=Math.Min(m.Done,items.Length);
+        string summary=(confirmation.Recycle?"В корзине  ":"Удалено файлов  ")+outcome.Deleted+"     ·     Пропущено  "+(processedFiles-outcome.Deleted)+"     ·     Не обработано  "+(items.Length-processedFiles);
+        if(folders!=null)summary+="\n"+"Удалено пустых папок  "+outcome.RemovedFolders.Count+" из "+folders.Count+"     ·     Не удалено  "+(folders.Count-outcome.RemovedFolders.Count);
         summary+="\nСвободно до  "+Format.Size(outcome.Before)+(outcome.Measured?"     ·     после  "+Format.Size(outcome.After)+"     ·     изменение  "+Format.Delta(outcome.After-outcome.Before):"     ·     повторный замер недоступен");
         summary+="\nНа свободное место также влияют другие программы.";
         Info.Show(Win,outcome.Stopped?"Очистка остановлена":"Результат очистки",summary,string.Join(Environment.NewLine,outcome.Lines));

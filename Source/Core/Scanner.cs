@@ -26,8 +26,6 @@ internal sealed partial class Scan
     internal readonly Rules Rules;
     internal readonly Coverage Report=new Coverage();
     internal List<Group> Groups {get;private set;} =new List<Group>();
-    internal List<Group> EmptyGroups {get;private set;} =new List<Group>();
-    List<Item> emptyDirectories=new List<Item>();
     internal bool WithDuplicates{get;}
     readonly CancellationToken token;
     readonly object sync=new object();
@@ -70,9 +68,6 @@ internal sealed partial class Scan
         // У каждого файла одна группа, независимо от числа совпавших признаков.
         Groups=verified.OrderBy(f=>f.Path,Rules.CI).GroupBy(f=>f.DisplayRule.Title,Rules.CI)
             .Select(g=>new Group(g)).OrderByDescending(g=>g.Bytes).ToList();
-        EmptyGroups=emptyDirectories.OrderBy(f=>f.Path,Rules.CI).GroupBy(f=>f.Name,Rules.CI)
-            .Select(g=>new Group(g)).ToList();
-        emptyDirectories=null;
         found=null;excluded=null;reviewCandidates=null;
         Report.MeasureCoverage(this,token);
         token.ThrowIfCancellationRequested();
@@ -102,8 +97,7 @@ internal sealed partial class Scan
             Interlocked.Add(ref Report.InspectTicks,Stopwatch.GetTimestamp()-started);
         }
     }
-    long Walk(string p,Rule category,int depth,bool canSplit,bool managed,bool reviewBranch=false,
-        Microsoft.Win32.SafeHandles.SafeFileHandle opened=null)
+    long Walk(string p,Rule category,int depth,bool canSplit,bool managed,bool reviewBranch=false)
     {
         token.ThrowIfCancellationRequested();
         if(depth>192){Skip(p,"Превышена глубина обхода");return 0;}
@@ -118,10 +112,7 @@ internal sealed partial class Scan
         managed=managed||Inventory.Managed(p);
         reviewBranch=deep&&!system&&(reviewBranch||managed||Inventory.PossibleReview(Leaf(p)));
         List<Candidate> pending=null;
-        // Считаем все записи до фильтров, даже скрытые, исключённые, ссылки и файлы нулевой длины.
-        bool empty=true;
         foreach(var e in Records(p)){
-            empty=false;
             token.ThrowIfCancellationRequested();
             if((e.Flags&0x400)!=0){Interlocked.Increment(ref Stats.Links);Report.Skip(Join(p,e.Name),"Ссылки и перенаправления");continue;}
             if(!ValidPart(e.Name) || (e.IsFolder?BadFolder(e.Flags):Omit(e.Flags))){
@@ -186,12 +177,6 @@ internal sealed partial class Scan
                 }
             }
         }
-        if(empty&&opened!=null&&!system&&!managed&&Rules.EmptyDirectoryAllowed(p)){
-            try{
-                var dir=new DirectoryStamp(p,opened);
-                lock(sync)emptyDirectories.Add(new Item(dir));
-            }catch(Exception e)when(Format.Expected(e)){Skip(p,"Особая или недоступная папка");}
-        }
         if(pending!=null)lock(sync)reviewCandidates[p]=pending;
         if(rotated!=null)
             foreach(var item in rotated)item.Context=Rules.JournalContext(p,item.Name,markers);
@@ -202,7 +187,7 @@ internal sealed partial class Scan
             try{
                 using(var h=Folder(sub)){
                     var next=Rules.MachineAt(sub)??category??Rules.CacheAt(sub)??Rules.Build(sub,markers);
-                    long size=Walk(sub,next,depth+1,canSplit&&!parallel,managed,reviewBranch,h);
+                    long size=Walk(sub,next,depth+1,canSplit&&!parallel,managed,reviewBranch);
                     Interlocked.Add(ref total,size);
                 }
             }catch(Exception ex)when(Format.Expected(ex)){Skip(sub,"Нет доступа к папке");}
@@ -256,18 +241,16 @@ internal sealed partial class Scan
     internal void ApplyOutcome(Outcome outcome)
     {
         Groups=Remaining(Groups,outcome);
-        EmptyGroups=Remaining(EmptyGroups,outcome);
         if(outcome.Deleted>0||outcome.RemovedFolders.Count>0)Report.Changed=true;
     }
     static List<Group> Remaining(List<Group> source,Outcome outcome)
     {
-        bool Removed(Item f)=>outcome.Removed.Contains(f)||f.IsDirectory&&outcome.RemovedFolders.Contains(f.Path);
         var remaining=new List<Group>(source.Count);
         foreach(var g in source)
         {
             foreach(var f in g.Files)f.Selected=false;
-            if(!g.Files.Any(Removed)){remaining.Add(g);continue;}
-            var files=g.Files.Where(f=>!Removed(f)).ToList();
+            if(!g.Files.Any(outcome.Removed.Contains)){remaining.Add(g);continue;}
+            var files=g.Files.Where(f=>!outcome.Removed.Contains(f)).ToList();
             if(g.IsDuplicate)
             {
                 // Защита последней копии действует отдельно для каждого SHA-256.
